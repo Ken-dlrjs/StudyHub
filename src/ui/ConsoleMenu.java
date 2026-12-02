@@ -14,10 +14,13 @@ import model.StudyRoom;
 import service.MemberService;
 import service.ReservationService;
 import service.SeatService;
+import service.StatisticsService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -30,6 +33,7 @@ public class ConsoleMenu {
     private final SeatService seatService;
     private final ReservationService reservationService;
     private final FileManager fileManager;
+    private final StatisticsService statisticsService;
     private final InputHelper input;
 
     public ConsoleMenu(MemberService memberService, SeatService seatService,
@@ -38,6 +42,7 @@ public class ConsoleMenu {
         this.seatService = seatService;
         this.reservationService = reservationService;
         this.fileManager = fileManager;
+        this.statisticsService = new StatisticsService(reservationService, seatService);
         this.input = new InputHelper(scanner);
     }
 
@@ -49,13 +54,15 @@ public class ConsoleMenu {
             System.out.println(" 2. 좌석 조회");
             System.out.println(" 3. 예약 관리");
             System.out.println(" 4. 입실 / 퇴실");
+            System.out.println(" 5. 운영 통계");
             System.out.println(" 0. 종료");
-            int choice = input.readMenu("메뉴 선택 > ", 0, 4);
+            int choice = input.readMenu("메뉴 선택 > ", 0, 5);
             switch (choice) {
                 case 1 -> memberMenu();
                 case 2 -> seatMenu();
                 case 3 -> reservationMenu();
                 case 4 -> checkInOutMenu();
+                case 5 -> statisticsMenu();
                 case 0 -> {
                     save();
                     System.out.println("데이터를 저장하고 프로그램을 종료합니다.");
@@ -521,6 +528,128 @@ public class ConsoleMenu {
         System.out.println("  " + member);
         if (deducted < r.getUsedMinutes()) {
             System.out.println("  ! 잔여 이용권이 부족해 " + (r.getUsedMinutes() - deducted) + "분은 차감하지 못했습니다. 충전이 필요합니다.");
+        }
+    }
+
+    // ---------------- 운영 통계 ----------------
+
+    private void statisticsMenu() {
+        while (true) {
+            System.out.println("\n--- 운영 통계 ---  (입력 중 q: 취소)");
+            System.out.println(" 1. 좌석 이용률");
+            System.out.println(" 2. 회원별 이용 시간 TOP 5");
+            System.out.println(" 3. 시간대별 혼잡도");
+            System.out.println(" 4. 예약 상태 요약 (취소율·노쇼율)");
+            System.out.println(" 0. 이전 메뉴");
+            int choice = input.readMenu("메뉴 선택 > ", 0, 4);
+            if (choice == 0) return;
+            runSafely(() -> {
+                LocalDate[] period = readPeriod();
+                if (period == null) return;
+                switch (choice) {
+                    case 1 -> showUtilization(period[0], period[1]);
+                    case 2 -> showTopMembers(period[0], period[1]);
+                    case 3 -> showHourly(period[0], period[1]);
+                    case 4 -> showStatusSummary(period[0], period[1]);
+                }
+            });
+        }
+    }
+
+    /** 통계 기간 입력. 엔터를 누르면 예약 데이터의 처음/마지막 날짜를 쓴다. 예약이 없으면 null */
+    private LocalDate[] readPeriod() {
+        LocalDate first = statisticsService.firstDate();
+        LocalDate last = statisticsService.lastDate();
+        if (first == null) {
+            System.out.println("예약 데이터가 없어 통계를 낼 수 없습니다.");
+            return null;
+        }
+        LocalDate from = input.readDate("시작 날짜 (엔터=" + first + ") > ", first, null);
+        LocalDate to = input.readDate("끝 날짜 (엔터=" + last + ") > ", last, from);
+        System.out.println("\n[기간: " + from + " ~ " + to + "]");
+        return new LocalDate[]{from, to};
+    }
+
+    /** 값에 비례하는 막대(#) 문자열. max가 0이면 빈 막대 */
+    private static String bar(double value, double max, int width) {
+        int len = max <= 0 ? 0 : (int) Math.round(value / max * width);
+        return "#".repeat(len);
+    }
+
+    private void showUtilization(LocalDate from, LocalDate to) {
+        int operating = statisticsService.operatingHours(from, to);
+        if (operating == 0) {
+            System.out.println("기간 안에 예약 기록이 없습니다.");
+            return;
+        }
+        System.out.println("좌석 1석당 운영 시간: " + operating + "시간 (예약 기록이 있는 "
+                + statisticsService.activeDays(from, to) + "일 x 하루 "
+                + (ReservationService.CLOSE_HOUR - ReservationService.OPEN_HOUR) + "시간)");
+
+        System.out.println("\n[좌석 종류별 이용률]");
+        for (Map.Entry<String, Double> e : statisticsService.utilizationByType(from, to).entrySet()) {
+            System.out.printf("  %-5s %5.1f%% %s%n", e.getKey(), e.getValue(), bar(e.getValue(), 100, 30));
+        }
+
+        System.out.println("\n[이용률 상위 5석]");
+        List<Map.Entry<Seat, Integer>> seats = new ArrayList<>(
+                statisticsService.bookedHoursBySeat(from, to).entrySet());
+        seats.sort(Map.Entry.<Seat, Integer>comparingByValue().reversed());
+        for (int i = 0; i < Math.min(5, seats.size()); i++) {
+            Map.Entry<Seat, Integer> e = seats.get(i);
+            double rate = e.getValue() * 100.0 / operating;
+            System.out.printf("  %d. %-4s %-5s %3d시간 (%5.1f%%) %s%n", i + 1, e.getKey().getId(),
+                    e.getKey().getType(), e.getValue(), rate, bar(rate, 100, 30));
+        }
+    }
+
+    private void showTopMembers(LocalDate from, LocalDate to) {
+        List<Map.Entry<Member, Integer>> top = statisticsService.topMembersByUsage(from, to, 5);
+        if (top.isEmpty()) {
+            System.out.println("이용 완료된 예약이 없습니다.");
+            return;
+        }
+        int max = top.get(0).getValue();
+        System.out.println("[회원별 실제 이용 시간 TOP " + top.size() + "] (이용 완료 기준)");
+        for (int i = 0; i < top.size(); i++) {
+            Member m = top.get(i).getKey();
+            int minutes = top.get(i).getValue();
+            System.out.printf("  %d. %s(%s) %3d시간 %02d분 %s%n", i + 1, m.getName(), m.getId(),
+                    minutes / 60, minutes % 60, bar(minutes, max, 25));
+        }
+    }
+
+    private void showHourly(LocalDate from, LocalDate to) {
+        int[] counts = statisticsService.hourlyOccupancy(from, to);
+        int max = 0;
+        int peak = ReservationService.OPEN_HOUR;
+        for (int h = ReservationService.OPEN_HOUR; h < ReservationService.CLOSE_HOUR; h++) {
+            if (counts[h] > max) {
+                max = counts[h];
+                peak = h;
+            }
+        }
+        if (max == 0) {
+            System.out.println("기간 안에 예약 기록이 없습니다.");
+            return;
+        }
+        System.out.println("[시간대별 사용 좌석 수 합계] (취소·노쇼 제외)");
+        for (int h = ReservationService.OPEN_HOUR; h < ReservationService.CLOSE_HOUR; h++) {
+            System.out.printf("  %02d시 %3d %s%n", h, counts[h], bar(counts[h], max, 30));
+        }
+        if (max > 0) {
+            System.out.printf("가장 붐비는 시간대: %02d시 ~ %02d시%n", peak, peak + 1);
+        }
+    }
+
+    private void showStatusSummary(LocalDate from, LocalDate to) {
+        Map<ReservationStatus, Integer> counts = statisticsService.countByStatus(from, to);
+        int total = 0;
+        for (int c : counts.values()) total += c;
+        System.out.println("[예약 상태 요약] 총 " + total + "건");
+        for (Map.Entry<ReservationStatus, Integer> e : counts.entrySet()) {
+            double rate = total == 0 ? 0 : e.getValue() * 100.0 / total;
+            System.out.printf("  %-6s %3d건 (%5.1f%%) %s%n", e.getKey().getLabel(), e.getValue(), rate, bar(rate, 100, 30));
         }
     }
 }

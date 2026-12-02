@@ -39,10 +39,10 @@ public class ReservationService {
         this.clock = clock;
     }
 
+    /** 현재 시각 (초 단위까지만 사용해 CSV에 깔끔하게 저장되도록 한다) */
     public LocalDateTime now() {
-        return LocalDateTime.now(clock);
+        return LocalDateTime.now(clock).withNano(0);
     }
-
     // ---------------- 예약 생성 / 변경 / 취소 ----------------
 
     public Reservation reserve(Member member, Seat seat, LocalDate date, int startHour, int hours) {

@@ -15,6 +15,9 @@ import java.util.Scanner;
  * 데이터 폴더는 실행 위치 기준 data/ 이며, 실행 인자로 다른 폴더를 지정할 수 있다.
  */
 public class Main {
+    /** 데이터 파일이 없을 때 복사해 올 샘플 데이터 폴더 */
+    private static final String SAMPLE_DIR = "sample-data";
+
     public static void main(String[] args) {
         Path dataDir = Path.of(args.length > 0 ? args[0] : "data");
 
@@ -24,8 +27,13 @@ public class Main {
         FileManager fileManager = new FileManager(dataDir);
 
         System.out.println("데이터 폴더: " + dataDir.toAbsolutePath());
+        String sampleMessage = fileManager.copySampleIfEmpty(Path.of(SAMPLE_DIR));
+        if (sampleMessage != null) {
+            System.out.println(sampleMessage);
+        }
         fileManager.loadAll(memberService, seatService, reservationService)
                 .forEach(System.out::println);
+
 
         int noShows = reservationService.processNoShows().size();
         if (noShows > 0) {

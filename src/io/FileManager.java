@@ -37,6 +37,34 @@ public class FileManager {
         this.reservationFile = dataDir.resolve("reservations.csv");
     }
 
+    // ---------------- 샘플 데이터 ----------------
+
+    /**
+     * 데이터 파일이 하나도 없으면 샘플 데이터 폴더의 CSV를 복사해 온다.
+     * (저장소를 처음 받아 실행했을 때 바로 기능을 확인할 수 있도록)
+     * @return 복사했으면 안내 메시지, 아니면 null
+     */
+    public String copySampleIfEmpty(Path sampleDir) {
+        if (Files.exists(memberFile) || Files.exists(reservationFile)) {
+            return null;
+        }
+        Path sampleMembers = sampleDir.resolve(memberFile.getFileName());
+        Path sampleReservations = sampleDir.resolve(reservationFile.getFileName());
+        if (!Files.exists(sampleMembers)) {
+            return null;
+        }
+        try {
+            Files.createDirectories(memberFile.getParent());
+            Files.copy(sampleMembers, memberFile);
+            if (Files.exists(sampleReservations)) {
+                Files.copy(sampleReservations, reservationFile);
+            }
+            return "데이터 파일이 없어 샘플 데이터(" + sampleDir + ")로 시작합니다.";
+        } catch (IOException e) {
+            return "  ! 샘플 데이터 복사 실패: " + e.getMessage();
+        }
+    }
+
     // ---------------- 불러오기 ----------------
 
     /**
