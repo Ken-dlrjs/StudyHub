@@ -38,7 +38,10 @@ public class Member implements CsvConvertible {
         }
     }
 
-    /** 전화번호 검증: 숫자와 하이픈만 허용하며, 숫자는 9~11자리여야 한다. */
+    /**
+     * 전화번호 검증: 휴대폰 번호 11자리만 허용한다.
+     * 010-1234-5678 또는 01012345678 형식이어야 한다.
+     */
     public static void validatePhone(String phone) {
         if (phone == null || phone.isBlank()) {
             throw new IllegalArgumentException("전화번호를 입력해주세요.");
@@ -46,10 +49,16 @@ public class Member implements CsvConvertible {
         if (!phone.matches("[0-9-]+")) {
             throw new IllegalArgumentException("전화번호는 숫자와 '-'만 입력할 수 있습니다.");
         }
-        int digits = phone.replace("-", "").length();
-        if (digits < 9 || digits > 11) {
-            throw new IllegalArgumentException("전화번호 자릿수가 올바르지 않습니다. (숫자 9~11자리)");
+        if (!phone.matches("010-?\\d{4}-?\\d{4}")) {
+            throw new IllegalArgumentException("휴대폰 번호 11자리를 010-1234-5678 또는 01012345678 형식으로 입력해주세요.");
         }
+    }
+
+    /** 검증한 뒤 010-1234-5678 형식으로 맞춘다. (01012345678 → 010-1234-5678) */
+    public static String normalizePhone(String phone) {
+        validatePhone(phone);
+        String d = phone.replace("-", "");
+        return d.substring(0, 3) + "-" + d.substring(3, 7) + "-" + d.substring(7);
     }
 
     public void setName(String name) {
@@ -61,9 +70,9 @@ public class Member implements CsvConvertible {
         return phone;
     }
 
+    /** 저장할 때 항상 010-1234-5678 형식으로 바꿔서 저장한다. */
     public void setPhone(String phone) {
-        validatePhone(phone);
-        this.phone = phone;
+        this.phone = normalizePhone(phone);
     }
 
     public int getRemainingMinutes() {

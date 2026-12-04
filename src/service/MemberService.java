@@ -88,9 +88,11 @@ public class MemberService {
         return members.size();
     }
 
+    /** 같은 형식으로 정리한 뒤 비교하므로 하이픈 유무와 상관없이 같은 번호를 찾는다. */
     private Member findByPhone(String phone) {
+        String target = Member.normalizePhone(phone);
         for (Member m : members.values()) {
-            if (m.getPhone().equals(phone)) {
+            if (m.getPhone().equals(target)) {
                 return m;
             }
         }
