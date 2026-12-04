@@ -131,16 +131,20 @@ javac -version
 
 ## 5. 실행 방법
 
-> **반드시 프로젝트 루트(`StudyHub` 폴더, `src`와 `sample-data`가 보이는 위치)에서 실행하세요.**
+> **반드시 프로젝트 루트(`src`와 `sample-data`가 바로 보이는 폴더)에서 실행하세요.**
 > 프로그램은 실행 위치를 기준으로 `data/`와 `sample-data/` 폴더를 찾습니다.
-> 실행하면 첫 줄에 `데이터 폴더: ...\StudyHub\data`가 출력되므로 이 경로로 확인할 수 있습니다.
+> 실행하면 첫 줄에 `데이터 폴더: ...\data`가 출력되므로, 이 경로가 `src`와 같은 폴더 안의 `data`인지 확인하세요.
+>
+> **ZIP으로 받은 경우:** 압축을 풀면 `StudyHub-main` 폴더 안에 같은 이름의 `StudyHub-main` 폴더가 한 번 더 생길 수 있습니다.
+> 이때 바깥 폴더에서 실행하면 샘플 데이터를 찾지 못해 "파일이 없어 빈 데이터로 시작합니다"가 출력됩니다.
+> **안쪽 폴더**(`src`, `sample-data`, `README.md`가 보이는 폴더)를 IntelliJ로 열거나, PowerShell에서 그 폴더로 이동한 뒤 실행하세요.
 
 ### 5-1. 저장소 받기
 ```
 git clone https://github.com/Ken-dlrjs/StudyHub.git
 cd StudyHub
 ```
-(Git이 없으면 GitHub 페이지의 `Code > Download ZIP`으로 받아 압축을 풀어도 됩니다.)
+(Git이 없으면 GitHub 페이지의 `Code > Download ZIP`으로 받아 압축을 풀어도 됩니다. 이 경우 폴더 이름은 `StudyHub-main`이며, 위의 **ZIP으로 받은 경우** 안내를 확인하세요.)
 
 ### 5-2. 방법 A (권장): IntelliJ IDEA로 실행
 IntelliJ IDEA Community(무료) 버전으로 실행하는 것을 기본 방법으로 안내합니다.
