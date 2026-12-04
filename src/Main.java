@@ -1,5 +1,7 @@
 import exception.DataFileException;
 import io.FileManager;
+import java.io.Console;
+import java.nio.charset.Charset;
 import service.MemberService;
 import service.ReservationService;
 import service.SeatService;
@@ -45,7 +47,7 @@ public class Main {
             }
         }
 
-        try (Scanner scanner = new Scanner(System.in)) {
+        try (Scanner scanner = new Scanner(System.in, inputCharset())) {
             ConsoleMenu menu = new ConsoleMenu(memberService, seatService, reservationService, fileManager, scanner);
             try {
                 menu.run();
@@ -55,5 +57,16 @@ public class Main {
                 System.out.println("\n입력이 종료되어 데이터를 저장하고 프로그램을 마칩니다.");
             }
         }
+    }
+
+    /**
+     * 키보드 입력을 읽을 인코딩.
+     * 콘솔(PowerShell, 명령 프롬프트)에서 실행하면 콘솔이 실제로 쓰는 인코딩(예: 한국어 Windows는 CP949)을 따르고,
+     * IDE 실행 창처럼 콘솔이 아닌 경우에는 JVM 기본 인코딩을 쓴다.
+     * (콘솔 인코딩과 다르게 읽으면 한글 입력이 ? 로 깨진다)
+     */
+    private static Charset inputCharset() {
+        Console console = System.console();
+        return console != null ? console.charset() : Charset.defaultCharset();
     }
 }

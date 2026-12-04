@@ -140,7 +140,9 @@ cd StudyHub
 ```
 (Git이 없으면 GitHub 페이지의 `Code > Download ZIP`으로 받아 압축을 풀어도 됩니다.)
 
-### 5-2. 방법 A: IntelliJ IDEA로 실행
+### 5-2. 방법 A (권장): IntelliJ IDEA로 실행
+IntelliJ IDEA Community(무료) 버전으로 실행하는 것을 기본 방법으로 안내합니다.
+
 1. `File > Open`에서 `StudyHub` 폴더를 엽니다.
 2. `File > Project Structure > Project`에서 **SDK를 JDK 17 이상**으로 선택합니다.
 3. 왼쪽 프로젝트 창에서 `src` 폴더를 우클릭 → `Mark Directory as > Sources Root`를 선택합니다. (이미 파란색이면 생략)
@@ -148,7 +150,11 @@ cd StudyHub
 5. 첫 줄의 `데이터 폴더:` 경로가 `StudyHub\data`가 아니라면 `Run > Edit Configurations...`에서 **Working directory**를 `StudyHub` 폴더로 바꾸고 다시 실행합니다.
 6. 아래 Run 창을 클릭한 뒤 메뉴 번호를 입력하고 Enter를 누릅니다.
 
-### 5-3. 방법 B: 명령어로 실행
+> 실행 창의 한글이 깨지면 `Run > Edit Configurations... > Modify options > Add VM options`에
+> `-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8`을 입력하고 다시 실행합니다.
+
+### 5-3. 방법 B (보조): 명령어로 실행
+IntelliJ 없이 JDK만으로 실행하는 방법입니다. 프로젝트 루트에서 입력합니다.
 
 **Windows (PowerShell)**
 ```powershell
@@ -162,19 +168,13 @@ javac -encoding UTF-8 -d out $(find src -name "*.java")
 java -cp out Main
 ```
 
-- `javac`가 `src`의 모든 `.java` 파일을 `out` 폴더로 컴파일하고, `java`가 `Main`을 실행합니다.
+- `javac`가 `src`의 모든 `.java` 파일을 `out` 폴더로 컴파일하고(성공하면 아무것도 출력되지 않음), `java`가 `Main`을 실행합니다.
 - `out/` 폴더는 컴파일 결과물이며 Git에 올리지 않습니다.
+- PowerShell을 여는 방법: 파일 탐색기에서 `StudyHub` 폴더를 열고 빈 곳을 우클릭 → `터미널에서 열기`(Windows 10은 Shift + 우클릭 → `PowerShell 창 열기`). `ls`를 입력했을 때 `src`, `sample-data`가 보이면 올바른 위치입니다.
+- `javac`를 찾을 수 없다는 오류가 나면 JDK가 설치되지 않았거나 PATH에 등록되지 않은 것입니다. 이 경우 방법 A(IntelliJ)를 사용하세요.
 
-### 5-4. 한글이 깨질 때
-- **IntelliJ**: `Run > Edit Configurations... > Modify options > Add VM options`에 아래를 입력합니다.
-  ```
-  -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8
-  ```
-- **Windows 명령어 실행**: 실행 전에 콘솔 코드 페이지를 UTF-8로 바꾸고 옵션을 붙여 실행합니다.
-  ```powershell
-  chcp 65001
-  java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp out Main
-  ```
+### 5-4. 한글 입력에 대하여
+프로그램은 키보드 입력을 **실행한 콘솔의 인코딩**으로 읽습니다(`Main.inputCharset()`). 그래서 한국어 Windows의 PowerShell·명령 프롬프트(CP949)와 IntelliJ 실행 창, macOS/Linux 터미널(UTF-8) 어디에서 실행해도 한글 이름이 깨지지 않고 입력됩니다. 데이터 파일(CSV)은 항상 UTF-8로 저장됩니다.
 
 ### 5-5. 처음 실행하면
 ```
@@ -334,6 +334,7 @@ java -cp out Main
 | I10 | 회원을 삭제하면 그 회원의 지난 예약이 "없는 회원을 가리키는 예약"이 되어 다음 실행마다 경고 발생 | 회원 삭제 시 지난 예약 기록도 함께 삭제 |
 | I11 | CSV에 입실·퇴실 시각이 나노초까지 저장되어 읽기 어려웠음 | 초 단위로 저장 |
 | I12 | 예약이 없는 기간의 시간대별 혼잡도를 조회하면 0만 15줄 출력되고 안내가 없었음 | "기간 안에 예약 기록이 없습니다." 안내 후 종료 (좌석 이용률과 동일하게) |
+| I13 | Windows PowerShell에서 명령어로 실행하면 새로 입력한 한글 이름이 `?`로 깨지고 CSV에도 깨진 채 저장됨 (콘솔은 CP949로 입력을 보내는데 프로그램은 JVM 기본 인코딩(UTF-8)으로 읽음) | `Scanner`가 **콘솔의 실제 인코딩**(`System.console().charset()`)으로 입력을 읽도록 수정, IDE 실행 창에서는 기본 인코딩 사용 |
 
 ---
 
