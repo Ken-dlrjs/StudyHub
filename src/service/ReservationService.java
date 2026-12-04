@@ -108,8 +108,34 @@ public class ReservationService {
         if (!now.isBefore(r.getEnd())) {
             throw new IllegalStateException("예약 시간이 이미 지났습니다.");
         }
+        if (!findByMemberAndStatus(r.getMember().getId(), ReservationStatus.CHECKED_IN).isEmpty()) {
+            throw new IllegalStateException("이미 이용 중인 좌석이 있습니다. 먼저 퇴실 처리하세요.");
+        }
         r.checkIn(now);
         return r;
+    }
+
+    /** 지금 입실할 수 있는 회원의 예약 (예약 상태이고, 시작 10분 전 ~ 종료 전) */
+    public List<Reservation> findCheckInAvailable(String memberId) {
+        LocalDateTime now = now();
+        List<Reservation> result = new ArrayList<>();
+        for (Reservation r : findByMemberAndStatus(memberId, ReservationStatus.RESERVED)) {
+            if (!now.isBefore(r.getStart().minusMinutes(EARLY_CHECKIN_MINUTES)) && now.isBefore(r.getEnd())) {
+                result.add(r);
+            }
+        }
+        return result;
+    }
+
+    /** 회원의 다음 예약(아직 입실 시간이 되지 않은 가장 가까운 예약). 없으면 null */
+    public Reservation findNextReservation(String memberId) {
+        LocalDateTime now = now();
+        for (Reservation r : findByMemberAndStatus(memberId, ReservationStatus.RESERVED)) {
+            if (now.isBefore(r.getStart().minusMinutes(EARLY_CHECKIN_MINUTES))) {
+                return r; // findByMember가 시작 시각순으로 정렬되어 있으므로 처음 찾은 것이 가장 가깝다
+            }
+        }
+        return null;
     }
 
     /** 퇴실 처리 후 실제 이용 시간만큼 이용권을 차감한다. 차감한 시간(분)을 반환한다. */

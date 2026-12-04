@@ -507,24 +507,48 @@ public class ConsoleMenu {
         }
     }
 
+    /**
+     * 입실: 지금 입실할 수 있는 예약만 고른다.
+     * 1건이면 번호를 묻지 않고 바로 입실, 여러 건이면(앞뒤로 붙은 예약) 선택, 없으면 다음 예약을 안내한다.
+     */
     private void checkIn() {
         Member member = selectMember("입실할 회원 번호");
         if (member == null) return;
-        Reservation r = selectReservation(member.getName() + " 님의 입실 가능한 예약",
-                reservationService.findByMemberAndStatus(member.getId(), ReservationStatus.RESERVED), "입실할 예약 번호");
-        if (r == null) return;
+        List<Reservation> available = reservationService.findCheckInAvailable(member.getId());
+        if (available.isEmpty()) {
+            System.out.println("지금 입실할 수 있는 예약이 없습니다. (예약 시작 "
+                    + ReservationService.EARLY_CHECKIN_MINUTES + "분 전부터 입실 가능)");
+            Reservation next = reservationService.findNextReservation(member.getId());
+            if (next != null) {
+                System.out.println("  다음 예약: " + next);
+                System.out.println("  입실 가능 시각: " + next.getStart()
+                        .minusMinutes(ReservationService.EARLY_CHECKIN_MINUTES).toString().replace('T', ' '));
+            }
+            return;
+        }
+        Reservation r = available.size() == 1
+                ? available.get(0)
+                : selectReservation(member.getName() + " 님의 입실 가능한 예약", available, "입실할 예약 번호");
         reservationService.checkIn(r.getId());
         System.out.println("입실 완료: " + r);
     }
 
+    /** 퇴실: 회원의 이용 중인 예약은 보통 1건이므로 번호를 묻지 않고 바로 퇴실한다. */
     private void checkOut() {
         Member member = selectMember("퇴실할 회원 번호");
         if (member == null) return;
-        Reservation r = selectReservation(member.getName() + " 님의 이용 중인 예약",
-                reservationService.findByMemberAndStatus(member.getId(), ReservationStatus.CHECKED_IN), "퇴실할 예약 번호");
-        if (r == null) return;
+        List<Reservation> inUse = reservationService.findByMemberAndStatus(member.getId(), ReservationStatus.CHECKED_IN);
+        if (inUse.isEmpty()) {
+            System.out.println(member.getName() + " 님은 이용 중인 좌석이 없습니다.");
+            return;
+        }
+        // 이용 중 예약이 2건 이상인 경우(이전 버전 데이터 등)에만 선택하게 한다.
+        Reservation r = inUse.size() == 1
+                ? inUse.get(0)
+                : selectReservation(member.getName() + " 님의 이용 중인 예약", inUse, "퇴실할 예약 번호");
         int deducted = reservationService.checkOut(r.getId());
-        System.out.printf("퇴실 완료: 실제 이용 %d분, 이용권 %d분 차감%n", r.getUsedMinutes(), deducted);
+        System.out.println("퇴실 완료: " + r);
+        System.out.printf("  이용권 %d분 차감%n", deducted);
         System.out.println("  " + member);
         if (deducted < r.getUsedMinutes()) {
             System.out.println("  ! 잔여 이용권이 부족해 " + (r.getUsedMinutes() - deducted) + "분은 차감하지 못했습니다. 충전이 필요합니다.");
